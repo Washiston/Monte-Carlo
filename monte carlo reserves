@@ -376,7 +376,7 @@ def offline_ai_answer(question, data):
     spread = (p10 - p90) / p50 * 100 if p50 > 0 else 0
 
     if any(k in q for k in ["p90", "conservative", "1c"]):
-        return (f"📌 P90 (Conservative / 1C): {p90/1e6:.3f} MMSTB ({p90:,.0f} STB)\n"
+        return (f" P90 (Conservative / 1C): {p90/1e6:.3f} MMSTB ({p90:,.0f} STB)\n"
                 f"90% probability the reserves EXCEED this value.\n"
                 f"Your 'floor' estimate — used for financial planning and loan security.")
     if any(k in q for k in ["p50", "most likely", "base case", "2c"]):
