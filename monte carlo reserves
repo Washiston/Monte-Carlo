@@ -448,9 +448,9 @@ def build_system_prompt(data):
         return (
             "No simulation has been run yet. Ask the user to run the Monte Carlo simulation first."
         )
-    return f"""You are an expert petroleum engineer and reservoir analyst AI assistant embedded in a Monte Carlo Reserves Estimator application.
+    return f"""AI assistant embedded in a Monte Carlo Reserves Estimator application.
 
-The user has just completed a Monte Carlo simulation with the following results:
+Monte Carlo simulation with the following results:
 
 SIMULATION RESULTS:
   Iterations run : {data.get('n', 0):,}
