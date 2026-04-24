@@ -637,28 +637,33 @@ def get_tri(entries):
 #   Very large D or R  → HIGH
 # ─────────────────────────────────────────────────────────────────────────────
 def classify_risk(p10, p50, p90):
-    R = p10 - p90          # Total uncertainty range
-    D = p50 - p90          # Downside gap  (P50 - P90)
-    U = p10 - p50          # Upside gap    (P10 - P50)
+    R_val = p10 - p90
+    D_val = p50 - p90
+    U_val = p10 - p50
 
-    # Use downside relative to total range as the key discriminator
-    if R == 0:
-        return "LOW", R, D, U
+    if p10 == 0:
+        return "UNDEFINED", 0.0, R_val, D_val, U_val, "N/A"
 
-    d_ratio = D / R        # Proportion of range that is downside
+    ratio = p90 / p10
 
-    # Pattern matching per PDF table
-    if R < 0.45 * p50:
-        return "LOW", R, D, U
-    elif D < 0.45 * R or R < 0.70 * p50:
-        return "LOW-MODERATE", R, D, U
-    elif D < 0.70 * R or R < 0.85 * p50:
-        return "MODERATE", R, D, U
-    elif D < 0.85 * R or R < 0.95 * p50:
-        return "MODERATE-HIGH", R, D, U
+    # Determine risk + range label
+    if ratio < 0.45:
+        risk = "LOW"
+        range_txt = "< 0.45"
+    elif ratio <= 0.70:
+        risk = "LOW-MODERATE"
+        range_txt = "0.45 – 0.70"
+    elif ratio <= 0.85:
+        risk = "MODERATE"
+        range_txt = "0.70 – 0.85"
+    elif ratio <= 0.95:
+        risk = "MODERATE-HIGH"
+        range_txt = "0.85 – 0.95"
     else:
-        return "HIGH", R, D, U
+        risk = "HIGH"
+        range_txt = "> 0.95"
 
+    return risk, ratio, R_val, D_val, U_val, range_txt
 # ─────────────────────────────────────────────────────────────────────────────
 # CORRECTED CONFIDENCE CLASSIFICATION
 # Per PDF formula: Relative Spread = (P10 - P90) / P50 × 100
@@ -711,11 +716,11 @@ CONF_COLORS = {
 }
 
 RISK_DESC = {
-    "LOW":           "P1≈P2≈P3 — stable, tight range. Reliable estimate.",
-    "LOW-MODERATE":  "Small downside gap — generally safe with some uncertainty.",
-    "MODERATE":      "Medium D gap — uncertainty affects decisions.",
+    "LOW":           "stable, tight range.",
+    "LOW-MODERATE":  "Small downside gap",
+    "MODERATE":      "Medium D gap.",
     "MODERATE-HIGH": "Large downside gap",
-    "HIGH":          "Very large range/downside — unstable, risky system.",
+    "HIGH":          "Very large range/downside",
 }
 
 # ── Simulation ───────────────────────────────────────────
@@ -761,7 +766,7 @@ def run_simulation():
     skew_val = float(scipy_stats.skew(Npo))
 
     # ── CORRECTED: risk uses P10/P50/P90 gaps per PDF ─────
-    risk, R_val, D_val, U_val = classify_risk(p10, p50, p90)
+    risk, ratio, R_val, D_val, U_val, range_txt = classify_risk(p10, p50, p90)
 
     # ── CORRECTED: confidence uses (P10-P90)/P50 × 100 per PDF ──
     conf, rel_spread = classify_confidence(p10, p50, p90)
@@ -799,8 +804,10 @@ def run_simulation():
     # Info cards — risk (CORRECTED)
     info_cards["RISK LEVEL"][0].config(text=risk, fg=RISK_COLORS.get(risk, ORANGE_SOFT))
     info_cards["RISK LEVEL"][1].config(
-        text=f"R={R_val/1e6:.2f}  D={D_val/1e6:.2f}  U={U_val/1e6:.2f} MMSTB\n"
-             f"{RISK_DESC[risk]}"
+        text=(
+            f"P90/P10 = {ratio:.4f}  →  Range: {range_txt}\n"
+            f"{RISK_DESC[risk]}"
+        )
     )
 
     # Info cards — confidence (CORRECTED)
