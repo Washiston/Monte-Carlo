@@ -1,3 +1,4 @@
+
 import tkinter as tk
 from tkinter import scrolledtext, ttk
 import numpy as np
@@ -142,7 +143,6 @@ run_btn.pack(fill="x")
 
 # ── Error banner ─────────────────────────────────────────
 error_banner = tk.Frame(left, bg="#3a1a1a", padx=8, pady=6)
-# Not packed yet — shown only on error
 
 error_icon_lbl = tk.Label(error_banner, text="⚠", font=("Georgia", 11, "bold"),
                            fg="#e85a4a", bg="#3a1a1a")
@@ -153,13 +153,10 @@ error_text_lbl = tk.Label(error_banner, text="", font=FONT_SMALL, fg="#f0a090",
 error_text_lbl.pack(side="left", fill="x", expand=True)
 
 def show_error(msg):
-    """Display a styled error banner below the Run button."""
     error_text_lbl.config(text=msg)
     error_banner.pack(fill="x", pady=(6, 0))
-    # Flash the run button red briefly
     run_btn.config(bg="#e85a4a")
     root.after(600, lambda: run_btn.config(bg=ACCENT_PINK))
-    # Auto-hide after 6 seconds
     root.after(6000, hide_error)
 
 def hide_error():
@@ -172,7 +169,6 @@ right.grid(row=0, column=1, sticky="nsew")
 formula_bar = tk.Frame(right, bg=BG_PANEL)
 formula_bar.pack(fill="x", pady=(0, 8))
 
-# Configure grid to center content vertically
 formula_bar.grid_rowconfigure(0, weight=1)
 formula_bar.grid_columnconfigure(0, weight=1)
 
@@ -375,7 +371,6 @@ root.after(500, _fit_iter_cols)
 ai_inner = tk.Frame(ai_tab, bg=BG_DARK, padx=14, pady=14)
 ai_inner.pack(fill="both", expand=True)
 
-# Header row with title + status indicator
 ai_header_row = tk.Frame(ai_inner, bg=BG_DARK)
 ai_header_row.pack(fill="x", pady=(0, 2))
 tk.Label(ai_header_row, text="AI PETROLEUM ANALYST",
@@ -394,7 +389,6 @@ chat_box = scrolledtext.ScrolledText(ai_inner, height=16, bg=BG_CARD, fg=CREAM,
 chat_box.pack(fill="both", expand=True, pady=(0, 8))
 chat_box.config(state="disabled")
 
-# Configure text tags for colored output
 chat_box.tag_configure("user_tag",  foreground=ACCENT_LIGHT)
 chat_box.tag_configure("ai_tag",    foreground=GREEN_SOFT)
 chat_box.tag_configure("sys_tag",   foreground=ORANGE_SOFT)
@@ -443,7 +437,6 @@ sim_data = {}
 
 # ── Online AI engine ─────────────────────────────────────
 def build_system_prompt(data):
-    """Build a rich system prompt from current simulation results."""
     if not data:
         return (
             "No simulation has been run yet. Ask the user to run the Monte Carlo simulation first."
@@ -467,10 +460,32 @@ SIMULATION RESULTS:
   P95                      : {data.get('p95', 0)/1e6:.4f} MMSTB
 
 STATISTICAL INDICATORS:
-  Coefficient of Variation : {data.get('cv', 0):.2%}
-  Skewness                 : {data.get('skewness', 0):.4f}
-  Risk Level               : {data.get('risk_level', 'N/A')}
-  Confidence               : {data.get('confidence', 'N/A')}
+  Relative Spread (P10-P90)/P50 : {data.get('rel_spread', 0):.2%}
+  Total Range R = P10 - P90     : {(data.get('p10',0)-data.get('p90',0))/1e6:.4f} MMSTB
+  Downside D = P50 - P90        : {(data.get('p50',0)-data.get('p90',0))/1e6:.4f} MMSTB
+  Upside   U = P10 - P50        : {(data.get('p10',0)-data.get('p50',0))/1e6:.4f} MMSTB
+  Coefficient of Variation      : {data.get('cv', 0):.2%}
+  Skewness                      : {data.get('skewness', 0):.4f}
+  Risk Level                    : {data.get('risk_level', 'N/A')}
+  Confidence Level              : {data.get('confidence', 'N/A')}
+
+INTERPRETATION METHODOLOGY (per course guide):
+  Risk is determined by pattern-matching P10, P50, P90 gaps:
+    R = P10 - P90  (total uncertainty range)
+    D = P50 - P90  (downside gap)
+    U = P10 - P50  (upside gap)
+    - P1≈P2≈P3 → LOW risk
+    - Small D gap → LOW-MODERATE
+    - Medium D gap → MODERATE
+    - Large D gap → MODERATE-HIGH
+    - Very large D/R → HIGH
+
+  Confidence is determined by relative spread (P10-P90)/P50 × 100:
+    < 20%  → Very High confidence
+    20-40% → High confidence
+    40-60% → Moderate confidence
+    60-80% → Low-Moderate confidence
+    > 80%  → Low confidence
 
 NOTE on exceedance convention:
   P90 = value exceeded by 90% of iterations (conservative floor)
@@ -479,7 +494,6 @@ NOTE on exceedance convention:
 """
 
 def ask_ai_online(question):
-    """Call the online Hermes model and return the reply string."""
     try:
         res = client.chat.completions.create(
             model=AI_MODEL,
@@ -498,12 +512,10 @@ def send_message():
     if not q or q == PLACEHOLDER:
         return
 
-    # Clear input immediately
     chat_entry.delete(0, tk.END)
     chat_entry.config(fg=TEXT_GRAY)
     chat_entry.insert(0, PLACEHOLDER)
 
-    # Disable send while waiting
     send_btn.config(state="disabled", text="...")
     ai_status_lbl.config(text="● THINKING", fg=ORANGE_SOFT)
 
@@ -512,13 +524,11 @@ def send_message():
 
     def worker():
         reply = ask_ai_online(q)
-        # Update UI from main thread
         root.after(0, lambda: finish_reply(reply))
 
     def finish_reply(reply):
-        # Remove the "thinking..." line
         chat_box.config(state="normal")
-        chat_box.delete("end-2l", "end-1l")   # delete last inserted line
+        chat_box.delete("end-2l", "end-1l")
         chat_box.config(state="disabled")
 
         insert_chat("ai", f"◆ AI:  {reply}\n")
@@ -547,7 +557,6 @@ PARAM_LABELS = {
 }
 
 def highlight_entry(entry, error=True):
-    """Highlight an entry widget red on error, or restore normal colour."""
     entry.config(bg="#3a1a1a" if error else BG_ENTRY,
                  fg="#f0a090"  if error else ACCENT_LIGHT)
 
@@ -558,14 +567,8 @@ def reset_entry_highlights():
             highlight_entry(e, error=False)
 
 def validate_inputs():
-    """
-    Validate all user inputs before running the simulation.
-    Returns (True, parsed_values) on success, or (False, error_message) on failure.
-    parsed_values = { "n": int, params: {key: [min, mode, max]} }
-    """
     reset_entry_highlights()
 
-    # --- Iterations ---
     raw_n = iter_entry.get().strip()
     try:
         n = int(raw_n)
@@ -580,7 +583,6 @@ def validate_inputs():
             msg = "Iterations must be a positive whole number greater than zero."
         return False, msg
 
-    # --- Reservoir parameters ---
     parsed = {}
     for key, entries in param_entries.items():
         label = PARAM_LABELS[key]
@@ -600,7 +602,6 @@ def validate_inputs():
 
         mn, mode, mx = vals
 
-        # Logical order: min ≤ mode ≤ max
         if not (mn <= mode <= mx):
             for e in entries:
                 highlight_entry(e, error=True)
@@ -609,21 +610,12 @@ def validate_inputs():
                 f"Got  Min={mn},  Mode={mode},  Max={mx}."
             )
 
-        # Min must be < Max for a valid distribution
         if mn >= mx:
             for e in entries:
                 highlight_entry(e, error=True)
             return False, (
                 f"{label}: Min ({mn}) must be strictly less than Max ({mx})."
             )
-
-        # All values must be positive
-        #if mn <= 0:
-            #highlight_entry(entries[0], error=True)
-            #return False, (
-                #f"{label}: All values must be greater than zero.\n"
-                #f"Min value entered: {mn}."
-            #)
 
         parsed[key] = vals
 
@@ -634,17 +626,67 @@ def validate_inputs():
 def get_tri(entries):
     return [float(e.get()) for e in entries]
 
-def classify_risk(cv):
-    if cv < 0.10: return "LOW"
-    if cv < 0.20: return "MODERATE"
-    if cv < 0.35: return "HIGH"
-    return "VERY HIGH"
+# ─────────────────────────────────────────────────────────────────────────────
+# CORRECTED RISK CLASSIFICATION
+# Per PDF: Risk determined by total range R = P10-P90 and downside D = P50-P90
+# Pattern table:
+#   P1≈P2≈P3          → LOW
+#   Small D gap        → LOW-MODERATE
+#   Medium D gap       → MODERATE
+#   Large D gap        → MODERATE-HIGH
+#   Very large D or R  → HIGH
+# ─────────────────────────────────────────────────────────────────────────────
+def classify_risk(p10, p50, p90):
+    R = p10 - p90          # Total uncertainty range
+    D = p50 - p90          # Downside gap  (P50 - P90)
+    U = p10 - p50          # Upside gap    (P10 - P50)
 
-def classify_confidence(p90, p50):
-    ratio = p90 / p50 if p50 > 0 else 0
-    if ratio > 0.80: return "HIGH"
-    if ratio > 0.60: return "MODERATE"
-    return "LOW"
+    # Use downside relative to total range as the key discriminator
+    if R == 0:
+        return "LOW", R, D, U
+
+    d_ratio = D / R        # Proportion of range that is downside
+
+    # Pattern matching per PDF table
+    if R < 0.05 * p50:
+        return "LOW", R, D, U
+    elif D < 0.15 * R or R < 0.20 * p50:
+        return "LOW-MODERATE", R, D, U
+    elif D < 0.35 * R or R < 0.40 * p50:
+        return "MODERATE", R, D, U
+    elif D < 0.55 * R or R < 0.65 * p50:
+        return "MODERATE-HIGH", R, D, U
+    else:
+        return "HIGH", R, D, U
+
+# ─────────────────────────────────────────────────────────────────────────────
+# CORRECTED CONFIDENCE CLASSIFICATION
+# Per PDF formula: Relative Spread = (P10 - P90) / P50 × 100
+# Thresholds:
+#   < 20%  → Very High
+#   20-40% → High
+#   40-60% → Moderate
+#   60-80% → Low-Moderate
+#   > 80%  → Low
+# ─────────────────────────────────────────────────────────────────────────────
+def classify_confidence(p10, p50, p90):
+    if p50 == 0:
+        return "LOW", 0.0
+    rel_spread = (p10 - p90) / p50  # as a decimal; multiply by 100 for %
+    pct = rel_spread * 100
+
+    if pct < 20:
+        label = "VERY HIGH"
+    elif pct < 40:
+        label = "HIGH"
+    elif pct < 60:
+        label = "MODERATE"
+    elif pct < 80:
+        label = "LOW-MODERATE"
+    else:
+        label = "LOW"
+
+    return label, rel_spread
 
 def describe_skewness(skew):
     if abs(skew) < 0.2: return "Symmetric",                   "Balanced — no strong directional bias."
@@ -653,24 +695,35 @@ def describe_skewness(skew):
     if skew < -1.0:     return f"{skew:.2f} (Strong Left)",   "Strong downside tail — pessimistic scenarios dominate."
     return                     f"{skew:.2f} (Left-skewed)",   "Mild downside tail — median exceeds mean."
 
-RISK_COLORS = {"LOW": GREEN_SOFT, "MODERATE": ORANGE_SOFT, "HIGH": "#e8776a", "VERY HIGH": "#e85a4a"}
-CONF_COLORS = {"HIGH": GREEN_SOFT, "MODERATE": ORANGE_SOFT, "LOW": "#e8776a"}
+RISK_COLORS = {
+    "LOW":           GREEN_SOFT,
+    "LOW-MODERATE":  "#a8d87a",
+    "MODERATE":      ORANGE_SOFT,
+    "MODERATE-HIGH": "#e8976a",
+    "HIGH":          "#e85a4a",
+}
+CONF_COLORS = {
+    "VERY HIGH":    GREEN_SOFT,
+    "HIGH":         "#a8d87a",
+    "MODERATE":     ORANGE_SOFT,
+    "LOW-MODERATE": "#e8976a",
+    "LOW":          "#e85a4a",
+}
 
 RISK_DESC = {
-    "LOW":       "CV < 10% — tight distribution, reliable inputs.",
-    "MODERATE":  "CV 10–20% — normal reservoir uncertainty.",
-    "HIGH":      "CV 20–35% — significant parameter spread.",
-    "VERY HIGH": "CV > 35% — high uncertainty, acquire more data.",
+    "LOW":           "P1≈P2≈P3 — stable, tight range. Reliable estimate.",
+    "LOW-MODERATE":  "Small downside gap — generally safe with some uncertainty.",
+    "MODERATE":      "Medium D gap — uncertainty affects decisions.",
+    "MODERATE-HIGH": "Large downside gap",
+    "HIGH":          "Very large range/downside — unstable, risky system.",
 }
 
 # ── Simulation ───────────────────────────────────────────
 def run_simulation():
-    # ── Validate first — abort on any error ──────────────
     ok, result = validate_inputs()
     if not ok:
         show_error(result)
         return
-    # Inputs are valid; clear any previous error
     hide_error()
 
     n = result["n"]
@@ -706,17 +759,27 @@ def run_simulation():
     mmstb    = mean_val / 1_000_000
     cv       = std_val / mean_val if mean_val > 0 else 0
     skew_val = float(scipy_stats.skew(Npo))
-    risk     = classify_risk(cv)
-    conf     = classify_confidence(p90, p50)
+
+    # ── CORRECTED: risk uses P10/P50/P90 gaps per PDF ─────
+    risk, R_val, D_val, U_val = classify_risk(p10, p50, p90)
+
+    # ── CORRECTED: confidence uses (P10-P90)/P50 × 100 per PDF ──
+    conf, rel_spread = classify_confidence(p10, p50, p90)
+    pct_spread = rel_spread * 100
+
     skew_lbl, skew_desc = describe_skewness(skew_val)
 
-    sim_data.update({"p5": p5, "p10": p10, "p25": p25, "p50": p50, "p75": p75,
-                     "p90": p90, "p95": p95, "mean": mean_val, "std": std_val,
-                     "min": min_val, "max": max_val, "mmstb": mmstb, "cv": cv,
-                     "skewness": skew_val, "risk_level": risk,
-                     "confidence": conf, "n": n, "Npo": Npo,
-                     "_A": _A, "_h": _h, "_phi": _phi,
-                     "_So": _So, "_RF": _RF, "_Bo": _Bo})
+    sim_data.update({
+        "p5": p5, "p10": p10, "p25": p25, "p50": p50, "p75": p75,
+        "p90": p90, "p95": p95, "mean": mean_val, "std": std_val,
+        "min": min_val, "max": max_val, "mmstb": mmstb, "cv": cv,
+        "skewness": skew_val, "risk_level": risk, "confidence": conf,
+        "rel_spread": rel_spread,
+        "R": R_val, "D": D_val, "U": U_val,
+        "n": n, "Npo": Npo,
+        "_A": _A, "_h": _h, "_phi": _phi,
+        "_So": _So, "_RF": _RF, "_Bo": _Bo,
+    })
 
     # Result cards
     for key, top, sub in [
@@ -729,41 +792,58 @@ def run_simulation():
         result_cards[key][0].config(text=top)
         result_cards[key][1].config(text=sub)
 
-    # Info cards
+    # Info cards — skewness
     info_cards["SKEWNESS"][0].config(text=skew_lbl)
     info_cards["SKEWNESS"][1].config(text=skew_desc)
+
+    # Info cards — risk (CORRECTED)
     info_cards["RISK LEVEL"][0].config(text=risk, fg=RISK_COLORS.get(risk, ORANGE_SOFT))
-    info_cards["RISK LEVEL"][1].config(text=RISK_DESC[risk])
+    info_cards["RISK LEVEL"][1].config(
+        text=f"R={R_val/1e6:.2f}  D={D_val/1e6:.2f}  U={U_val/1e6:.2f} MMSTB\n"
+             f"{RISK_DESC[risk]}"
+    )
+
+    # Info cards — confidence (CORRECTED)
     info_cards["CONFIDENCE"][0].config(text=conf, fg=CONF_COLORS.get(conf, ORANGE_SOFT))
-    info_cards["CONFIDENCE"][1].config(text={
-        "HIGH":     f"P90/P50={p90/p50:.2f} — estimates tightly constrained.",
-        "MODERATE": f"P90/P50={p90/p50:.2f} — reasonable appraisal confidence.",
-        "LOW":      f"P90/P50={p90/p50:.2f} — wide spread, low predictability.",
-    }[conf])
+    info_cards["CONFIDENCE"][1].config(
+        text=f"Spread=(P10-P90)/P50={pct_spread:.1f}%\n"
+             + {
+                "VERY HIGH":    "< 20% — very tight, highly reliable estimate.",
+                "HIGH":         "20–40% — well-constrained estimate.",
+                "MODERATE":     "40–60% — acceptable appraisal confidence.",
+                "LOW-MODERATE": "60–80% — wide spread, limited predictability.",
+                "LOW":          "> 80% — very wide, acquire more data.",
+             }[conf]
+    )
 
     # Simulation table
     for row in table_tv.get_children():
         table_tv.delete(row)
 
     for i, (metric, stb, note) in enumerate([
-        ("P5  (Extreme Low)",        p5,       "5% exceedance — extreme downside"),
-        ("P10 (Optimistic / 3C)",    p10,      "10% exceedance — upside case"),
-        ("P25 (Upper Mid)",          p25,      "25% exceedance"),
-        ("P50 (Most Likely / 2C)",   p50,      "50% exceedance — base case"),
-        ("P75 (Lower Mid)",          p75,      "75% exceedance"),
-        ("P90 (Conservative / 1C)",  p90,      "90% exceedance — bankable / downside"),
-        ("P95 (Extreme High)",       p95,      "95% exceedance — extreme upside"),
+        ("P5  (Extreme Low)",          p5,        "5% exceedance — extreme downside"),
+        ("P10 (Optimistic / 3C)",      p10,       "10% exceedance — upside case"),
+        ("P25 (Upper Mid)",            p25,       "25% exceedance"),
+        ("P50 (Most Likely / 2C)",     p50,       "50% exceedance — base case"),
+        ("P75 (Lower Mid)",            p75,       "75% exceedance"),
+        ("P90 (Conservative / 1C)",    p90,       "90% exceedance — bankable / downside"),
+        ("P95 (Extreme High)",         p95,       "95% exceedance — extreme upside"),
         ("—", None, None),
-        ("Mean (Expected Value)",    mean_val, "Probability-weighted average"),
-        ("Standard Deviation",       std_val,  "Spread around mean"),
-        ("Minimum",                  min_val,  "Lowest simulated value"),
-        ("Maximum",                  max_val,  "Highest simulated value"),
+        ("Mean (Expected Value)",      mean_val,  "Probability-weighted average"),
+        ("Standard Deviation",         std_val,   "Spread around mean"),
+        ("Minimum",                    min_val,   "Lowest simulated value"),
+        ("Maximum",                    max_val,   "Highest simulated value"),
         ("—", None, None),
-        ("Coefficient of Variation", None, f"{cv:.1%} — relative uncertainty"),
-        ("Skewness",                 None, f"{skew_val:.4f} — {skew_lbl}"),
-        ("Risk Level",               None, risk),
-        ("Confidence Level",         None, conf),
-        ("Iterations Run",           None, f"{n:,}"),
+        ("Total Range R = P10 - P90",  R_val,     f"{R_val/1e6:.4f} MMSTB — total uncertainty"),
+        ("Downside D = P50 - P90",     D_val,     f"{D_val/1e6:.4f} MMSTB — downside gap"),
+        ("Upside   U = P10 - P50",     U_val,     f"{U_val/1e6:.4f} MMSTB — upside gap"),
+        ("—", None, None),
+        ("Relative Spread (P10-P90)/P50", None,   f"{pct_spread:.2f}% — confidence indicator"),
+        ("Coefficient of Variation",   None,      f"{cv:.1%} — relative uncertainty (CV)"),
+        ("Skewness",                   None,      f"{skew_val:.4f} — {skew_lbl}"),
+        ("Risk Level",                 None,      risk),
+        ("Confidence Level",           None,      conf),
+        ("Iterations Run",             None,      f"{n:,}"),
     ]):
         if metric == "—":
             table_tv.insert("", "end", values=("", "", "", ""), tags=("sep",))
@@ -901,7 +981,9 @@ def run_simulation():
     insert_chat("sys",
         f"\n◈ Simulation complete — {n:,} iterations.\n"
         f"  P90={p90/1e6:.3f}  P50={p50/1e6:.3f}  P10={p10/1e6:.3f} MMSTB\n"
-        f"  Risk: {risk}  |  Confidence: {conf}  |  Skewness: {skew_val:.3f}\n"
+        f"  R={R_val/1e6:.3f}  D={D_val/1e6:.3f}  U={U_val/1e6:.3f} MMSTB\n"
+        f"  Rel. Spread={(pct_spread):.1f}%  |  Risk: {risk}  |  Confidence: {conf}\n"
+        f"  Skewness: {skew_val:.3f}\n"
         f"  AI is ready — ask anything about these results.\n")
 
 run_btn.config(command=run_simulation)
@@ -913,3 +995,5 @@ insert_chat("sys",
     "  Run a simulation, then ask questions here.\n")
 
 root.mainloop()
+
+
