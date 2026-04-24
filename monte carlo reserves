@@ -648,13 +648,13 @@ def classify_risk(p10, p50, p90):
     d_ratio = D / R        # Proportion of range that is downside
 
     # Pattern matching per PDF table
-    if R < 0.05 * p50:
+    if R < 0.45 * p50:
         return "LOW", R, D, U
-    elif D < 0.15 * R or R < 0.20 * p50:
+    elif D < 0.45 * R or R < 0.70 * p50:
         return "LOW-MODERATE", R, D, U
-    elif D < 0.35 * R or R < 0.40 * p50:
+    elif D < 0.70 * R or R < 0.85 * p50:
         return "MODERATE", R, D, U
-    elif D < 0.55 * R or R < 0.65 * p50:
+    elif D < 0.85 * R or R < 0.95 * p50:
         return "MODERATE-HIGH", R, D, U
     else:
         return "HIGH", R, D, U
@@ -995,5 +995,3 @@ insert_chat("sys",
     "  Run a simulation, then ask questions here.\n")
 
 root.mainloop()
-
-
