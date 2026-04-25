@@ -1,4 +1,3 @@
-
 import tkinter as tk
 from tkinter import scrolledtext, ttk
 import numpy as np
@@ -127,12 +126,20 @@ def param(parent, label, defaults, unit=""):
         entries.append(e)
     return entries
 
-param_entries["A"]   = param(left, "AREA",           [900, 1000, 1200], "acres")
-param_entries["h"]   = param(left, "THICKNESS",       [45, 55, 70],     "ft")
-param_entries["phi"] = param(left, "POROSITY",        [0.18, 0.22, 0.26])
-param_entries["So"]  = param(left, "OIL SATURATION",  [0.65, 0.75, 0.85])
-param_entries["RF"]  = param(left, "RECOVERY FACTOR", [0.2, 0.3, 0.4])
-param_entries["Bo"]  = param(left, "FVF (Bo)",        [1.1, 1.2, 1.3],  "RB/STB")
+# ── Updated defaults from Jubilee Field case study ───────
+# Area: Triangular  80,000 – 110,000 – 140,000 acres
+param_entries["A"]   = param(left, "AREA",              [80000, 110000, 140000], "acres")
+# Thickness: Normal  mean=40 m, σ=8 m  → show as (mean-2σ, mean, mean+2σ)
+# Input in metres; code converts to feet internally via ×3.28084
+param_entries["h"]   = param(left, "THICKNESS",         [24, 40, 56],            "m")
+# Porosity: Normal  mean=0.23, σ=0.03  → (mean-3σ, mean, mean+3σ)
+param_entries["phi"] = param(left, "POROSITY",          [0.14, 0.23, 0.32])
+# Water Saturation: Uniform  0.20 – 0.35  (So = 1 − Sw used in formula)
+param_entries["Sw"]  = param(left, "WATER SAT (Sw)",    [0.20, 0.275, 0.35])
+# Recovery Factor: Triangular  0.25 – 0.35 – 0.45
+param_entries["RF"]  = param(left, "RECOVERY FACTOR",   [0.25, 0.35, 0.45])
+# Bo: Normal  mean=1.30, σ=0.05  → (mean-2σ, mean, mean+2σ)
+param_entries["Bo"]  = param(left, "FVF (Bo)",          [1.20, 1.30, 1.40],      "RB/STB")
 
 tk.Frame(left, bg=BG_CARD, height=10).pack()
 run_btn = tk.Button(left, text="▶  RUN SIMULATION",
@@ -172,16 +179,16 @@ formula_bar.pack(fill="x", pady=(0, 8))
 formula_bar.grid_rowconfigure(0, weight=1)
 formula_bar.grid_columnconfigure(0, weight=1)
 
+# ── CORRECTED FORMULA: So = 1 − Sw; h converted m→ft (×3.28084) internally ──
 formula_label = tk.Label(
     formula_bar,
-    text="Npo  =  ( 7758 × A × h × φ × So × RF ) / Bo",
+    text="Npo  =  [ 7758 × A × (h×3.28084) × φ × (1−Sw) × RF ] / Bo",
     font=("Courier New", 10, "bold"),
     fg=CREAM,
     bg=BG_PANEL,
     anchor="center",
     justify="center"
 )
-
 formula_label.grid(row=0, column=0, sticky="nsew")
 
 # ── Result cards ─────────────────────────────────────────
@@ -328,13 +335,14 @@ iter_frame_tv.grid(row=1, column=0, sticky="nsew", padx=10, pady=(0, 10))
 iter_frame_tv.rowconfigure(0, weight=1)
 iter_frame_tv.columnconfigure(0, weight=1)
 
-ITER_COLS = ["#", "Area", "Thickness", "Porosity", "OilSat", "RF", "Bo", "Npo (STB)", "Npo (MMSTB)"]
+# ── Column header updated: OilSat → Sw (WaterSat), h in m
+ITER_COLS = ["#", "Area", "Thickness(m)", "Porosity", "Sw", "RF", "Bo", "Npo (STB)", "Npo (MMSTB)"]
 
 iter_tv = ttk.Treeview(iter_frame_tv, columns=ITER_COLS, show="headings",
                         style="Custom.Treeview")
 ITER_COL_ANCHORS = {
-    "#": "center", "Area": "center", "Thickness": "center",
-    "Porosity": "center", "OilSat": "center", "RF": "center",
+    "#": "center", "Area": "center", "Thickness(m)": "center",
+    "Porosity": "center", "Sw": "center", "RF": "center",
     "Bo": "center", "Npo (STB)": "center", "Npo (MMSTB)": "center"
 }
 for col in ITER_COLS:
@@ -359,7 +367,7 @@ def _fit_iter_cols():
     w_mm   = max(120, int(total * 0.15))
     w_rest = max(60,  int((total - w_id - w_npo - w_mm) / 6))
     iter_tv.column("#", width=w_id)
-    for c in ["Area", "Thickness", "Porosity", "OilSat", "RF", "Bo"]:
+    for c in ["Area", "Thickness(m)", "Porosity", "Sw", "RF", "Bo"]:
         iter_tv.column(c, width=w_rest)
     iter_tv.column("Npo (STB)",   width=w_npo)
     iter_tv.column("Npo (MMSTB)", width=w_mm)
@@ -442,6 +450,20 @@ def build_system_prompt(data):
             "No simulation has been run yet. Ask the user to run the Monte Carlo simulation first."
         )
     return f"""AI assistant embedded in a Monte Carlo Reserves Estimator application.
+Case Study: Jubilee Field, Offshore Ghana (Gulf of Guinea).
+
+FORMULA USED:
+  Npo = [ 7758 × A(acres) × h_ft × φ × (1−Sw) × RF ] / Bo
+  where h_ft = h_m × 3.28084  (thickness input in metres, converted to feet)
+  So (Oil Saturation) = 1 − Sw (Water Saturation)
+
+DISTRIBUTION TYPES USED:
+  Area (A)        : Triangular  (Min/Mode/Max)
+  Thickness (h)   : Normal      (sampled via mean=Mode, σ=(Max−Min)/4, clipped to [Min,Max])
+  Porosity (φ)    : Normal      (sampled via mean=Mode, σ=(Max−Min)/4, clipped to [Min,Max])
+  Water Sat (Sw)  : Uniform     (Min to Max)
+  Recovery (RF)   : Triangular  (Min/Mode/Max)
+  Bo              : Normal      (sampled via mean=Mode, σ=(Max−Min)/4, clipped to [Min,Max])
 
 Monte Carlo simulation with the following results:
 
@@ -551,7 +573,7 @@ PARAM_LABELS = {
     "A":   "Area",
     "h":   "Thickness",
     "phi": "Porosity",
-    "So":  "Oil Saturation",
+    "Sw":  "Water Saturation (Sw)",
     "RF":  "Recovery Factor",
     "Bo":  "FVF (Bo)",
 }
@@ -627,14 +649,8 @@ def get_tri(entries):
     return [float(e.get()) for e in entries]
 
 # ─────────────────────────────────────────────────────────────────────────────
-# CORRECTED RISK CLASSIFICATION
+# RISK CLASSIFICATION
 # Per PDF: Risk determined by total range R = P10-P90 and downside D = P50-P90
-# Pattern table:
-#   P1≈P2≈P3          → LOW
-#   Small D gap        → LOW-MODERATE
-#   Medium D gap       → MODERATE
-#   Large D gap        → MODERATE-HIGH
-#   Very large D or R  → HIGH
 # ─────────────────────────────────────────────────────────────────────────────
 def classify_risk(p10, p50, p90):
     R_val = p10 - p90
@@ -646,7 +662,6 @@ def classify_risk(p10, p50, p90):
 
     ratio = p90 / p10
 
-    # Determine risk + range label
     if ratio < 0.45:
         risk = "LOW"
         range_txt = "< 0.45"
@@ -664,20 +679,15 @@ def classify_risk(p10, p50, p90):
         range_txt = "> 0.95"
 
     return risk, ratio, R_val, D_val, U_val, range_txt
+
 # ─────────────────────────────────────────────────────────────────────────────
-# CORRECTED CONFIDENCE CLASSIFICATION
+# CONFIDENCE CLASSIFICATION
 # Per PDF formula: Relative Spread = (P10 - P90) / P50 × 100
-# Thresholds:
-#   < 20%  → Very High
-#   20-40% → High
-#   40-60% → Moderate
-#   60-80% → Low-Moderate
-#   > 80%  → Low
 # ─────────────────────────────────────────────────────────────────────────────
 def classify_confidence(p10, p50, p90):
     if p50 == 0:
         return "LOW", 0.0
-    rel_spread = (p10 - p90) / p50  # as a decimal; multiply by 100 for %
+    rel_spread = (p10 - p90) / p50
     pct = rel_spread * 100
 
     if pct < 20:
@@ -723,6 +733,18 @@ RISK_DESC = {
     "HIGH":          "Very large range/downside",
 }
 
+# ── Helper: sample Normal, clipped to [mn, mx] ───────────
+def sample_normal_clipped(mn, mode, mx, n):
+    """
+    Treat the three UI fields as (lower_bound, mean, upper_bound).
+    Standard deviation is inferred as (mx - mn) / 4  (≈ 2σ each side).
+    Samples are clipped to [mn, mx] to avoid physically impossible values.
+    """
+    mean = mode
+    std  = (mx - mn) / 4.0
+    samples = np.random.normal(mean, std, n)
+    return np.clip(samples, mn, mx)
+
 # ── Simulation ───────────────────────────────────────────
 def run_simulation():
     ok, result = validate_inputs()
@@ -736,16 +758,35 @@ def run_simulation():
     A   = get_tri(param_entries["A"])
     h   = get_tri(param_entries["h"])
     phi = get_tri(param_entries["phi"])
-    So  = get_tri(param_entries["So"])
+    Sw  = get_tri(param_entries["Sw"])
     RF  = get_tri(param_entries["RF"])
     Bo  = get_tri(param_entries["Bo"])
 
-    _A   = np.random.uniform(A[0],   A[2],   n)
-    _h   = np.random.uniform(h[0],   h[2],   n)
-    _phi = np.random.uniform(phi[0], phi[2], n)
-    _So  = np.random.uniform(So[0],  So[2],  n)
+    # ── Sampling per distribution type ───────────────────
+    # Area (A)       : Triangular
+    _A   = np.random.triangular(A[0],   A[1],   A[2],   n)
+
+    # Thickness (h)  : Normal (input in metres → convert to feet ×3.28084)
+    _h_m = sample_normal_clipped(h[0], h[1], h[2], n)
+    _h   = _h_m * 3.28084          # feet, used in Npo formula
+
+    # Porosity (φ)   : Normal
+    _phi = sample_normal_clipped(phi[0], phi[1], phi[2], n)
+
+    # Water Sat (Sw) : Uniform → So = 1 − Sw
+    _Sw  = np.random.uniform(Sw[0], Sw[2], n)
+    _So  = 1.0 - _Sw               # oil saturation used in formula
+
+    # Recovery Factor: Triangular
     _RF  = np.random.triangular(RF[0], RF[1], RF[2], n)
-    _Bo  = np.random.triangular(Bo[0], Bo[1], Bo[2], n)
+
+    # Bo             : Normal
+    _Bo  = sample_normal_clipped(Bo[0], Bo[1], Bo[2], n)
+    # Prevent division by zero / negative Bo
+    _Bo  = np.clip(_Bo, 0.001, None)
+
+    # ── CORRECTED FORMULA ────────────────────────────────
+    # Npo = [ 7758 × A(acres) × h(ft) × φ × (1−Sw) × RF ] / Bo
     Npo  = 7758 * _A * _h * _phi * _So * _RF / _Bo
 
     p90 = float(np.percentile(Npo, 10))
@@ -765,10 +806,7 @@ def run_simulation():
     cv       = std_val / mean_val if mean_val > 0 else 0
     skew_val = float(scipy_stats.skew(Npo))
 
-    # ── CORRECTED: risk uses P10/P50/P90 gaps per PDF ─────
     risk, ratio, R_val, D_val, U_val, range_txt = classify_risk(p10, p50, p90)
-
-    # ── CORRECTED: confidence uses (P10-P90)/P50 × 100 per PDF ──
     conf, rel_spread = classify_confidence(p10, p50, p90)
     pct_spread = rel_spread * 100
 
@@ -782,8 +820,8 @@ def run_simulation():
         "rel_spread": rel_spread,
         "R": R_val, "D": D_val, "U": U_val,
         "n": n, "Npo": Npo,
-        "_A": _A, "_h": _h, "_phi": _phi,
-        "_So": _So, "_RF": _RF, "_Bo": _Bo,
+        "_A": _A, "_h_m": _h_m, "_phi": _phi,
+        "_Sw": _Sw, "_RF": _RF, "_Bo": _Bo,
     })
 
     # Result cards
@@ -801,7 +839,7 @@ def run_simulation():
     info_cards["SKEWNESS"][0].config(text=skew_lbl)
     info_cards["SKEWNESS"][1].config(text=skew_desc)
 
-    # Info cards — risk (CORRECTED)
+    # Info cards — risk
     info_cards["RISK LEVEL"][0].config(text=risk, fg=RISK_COLORS.get(risk, ORANGE_SOFT))
     info_cards["RISK LEVEL"][1].config(
         text=(
@@ -810,7 +848,7 @@ def run_simulation():
         )
     )
 
-    # Info cards — confidence (CORRECTED)
+    # Info cards — confidence
     info_cards["CONFIDENCE"][0].config(text=conf, fg=CONF_COLORS.get(conf, ORANGE_SOFT))
     info_cards["CONFIDENCE"][1].config(
         text=f"Spread=(P10-P90)/P50={pct_spread:.1f}%\n"
@@ -866,7 +904,7 @@ def run_simulation():
     table_tv.tag_configure("odd",  background="#1e1e25")
     table_tv.tag_configure("sep",  background=BG_PANEL)
 
-    # Iteration results
+    # Iteration results — h shown in metres (as entered)
     iter_count_lbl.config(text=f"Showing all {n:,} iterations")
     for row in iter_tv.get_children():
         iter_tv.delete(row)
@@ -878,9 +916,9 @@ def run_simulation():
         iter_tv.insert("", "end", values=(
             i + 1,
             f"{_A[i]:.2f}",
-            f"{_h[i]:.4f}",
+            f"{_h_m[i]:.4f}",      # display metres
             f"{_phi[i]:.6f}",
-            f"{_So[i]:.6f}",
+            f"{_Sw[i]:.6f}",       # Sw (water saturation)
             f"{_RF[i]:.6f}",
             f"{_Bo[i]:.6f}",
             f"{npo_stb:,.4f}",
@@ -999,6 +1037,7 @@ run_btn.config(command=run_simulation)
 insert_chat("sys",
     "◈ Monte Carlo Reserves Estimator — AI Analyst ready.\n"
     f"  Connected to: {client.base_url}\n"
+    "  Case Study: Jubilee Field, Offshore Ghana.\n"
     "  Run a simulation, then ask questions here.\n")
 
 root.mainloop()
